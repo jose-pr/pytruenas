@@ -32,17 +32,17 @@ jobs:
       matrix:
         include:
           # Every supported version on Linux (the classifiers claim each one).
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.9"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.10"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.11"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.12"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.13"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.14"
           # Windows and macOS at the edges: the floor and the newest.
           - os: windows-latest
@@ -73,7 +73,7 @@ jobs:
   # no longer works would otherwise go unnoticed.
   floors:
     name: Test at the declared dependency floors
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -113,7 +113,7 @@ jobs:
   # fail, and the core install must import.
   no-extras:
     name: Test with no extras installed
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -130,7 +130,7 @@ jobs:
 
   format:
     name: Formatting (black --check)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -148,7 +148,7 @@ jobs:
     # runs do not compare. The latest PyPI release is measured in the same job
     # as the checkout, and the ratio between them is the result.
     name: Benchmark (py${{ matrix.python-version }}, ubuntu)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -179,7 +179,7 @@ jobs:
     # The release workflow gates on `mkdocs build --strict`. Run the same check
     # here so a docs break is caught before a tag is cut.
     name: Build documentation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
