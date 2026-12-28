@@ -8,7 +8,10 @@ the user each login asked for.
 """
 
 import asyncio
+import contextlib
+import sys
 import threading
+import time
 
 import pytest
 
@@ -18,8 +21,8 @@ from pytruenas.host import TrueNASConfig
 pytestmark = pytest.mark.requires("asyncssh")
 
 
-@pytest.fixture(scope="module")
-def server():
+@contextlib.contextmanager
+def _ssh_server():
     """An SSH server that lets anyone in and records each login's user."""
     import asyncssh
 
@@ -42,14 +45,27 @@ def server():
 
     listener = asyncio.run_coroutine_threadsafe(start(), loop).result(30)
     port = listener.sockets[0].getsockname()[1]
+
+    async def stop():
+        listener.close()
+        await listener.wait_closed()
+
     try:
         yield port, logins
     finally:
-        listener.close()
-        asyncio.run_coroutine_threadsafe(listener.wait_closed(), loop).result(30)
+        # On the loop's own thread: asyncio is not thread-safe, and a Proactor
+        # loop that sees its pending accept aborted before it is marked
+        # cancelled never closes the socket it made for that accept.
+        asyncio.run_coroutine_threadsafe(stop(), loop).result(30)
         loop.call_soon_threadsafe(loop.stop)
         thread.join(30)
         loop.close()
+
+
+@pytest.fixture(scope="module")
+def server():
+    with _ssh_server() as running:
+        yield running
 
 
 def _login_user(server, shell):
@@ -106,3 +122,34 @@ def test_no_port_in_shell_leaves_it_to_the_config():
     config = TrueNASConfig.from_target("wss://nas", shell="nas")
     assert config.ssh.port is None
     assert config.ssh.username is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Proactor loop is Windows'")
+def test_stopping_the_server_closes_the_socket_of_its_pending_accept(monkeypatch):
+    """Cancelling an accept aborts it and only then marks it cancelled; the
+    pause between the two gives a loop on another thread time to act."""
+    from asyncio import windows_events
+
+    made = []
+    make = windows_events.IocpProactor._get_accept_socket
+
+    def make_and_record(self, family):
+        made.append(make(self, family))
+        return made[-1]
+
+    future = windows_events._OverlappedFuture
+    abort = future._cancel_overlapped
+
+    def abort_and_pause(self):
+        abort(self)
+        time.sleep(0.5)
+
+    monkeypatch.setattr(
+        windows_events.IocpProactor, "_get_accept_socket", make_and_record
+    )
+    monkeypatch.setattr(future, "_cancel_overlapped", abort_and_pause)
+    with _ssh_server():
+        pass
+    # Asked of the sockets, not of warnings: a captured log record holds the
+    # failed accept's traceback, so its socket, until after the test.
+    assert made and [s.fileno() for s in made] == [-1] * len(made)
