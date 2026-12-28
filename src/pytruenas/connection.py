@@ -490,12 +490,12 @@ class TrueNASWSConnection:
         if self.uri.startswith(_UNIX_PREFIX):
             path = self.uri[len(_UNIX_PREFIX) :]
             sock = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
-            sock.settimeout(self.connect_timeout)
-            sock.connect(path)
             ws = _websocket.WebSocket()
-            # A dummy hostname is used for the HTTP upgrade over the unix
-            # socket, per the middleware docs.
             try:
+                sock.settimeout(self.connect_timeout)
+                sock.connect(path)
+                # A dummy hostname is used for the HTTP upgrade over the unix
+                # socket, per the middleware docs.
                 ws.connect(
                     "ws://localhost/api/current",
                     socket=sock,
@@ -504,6 +504,9 @@ class TrueNASWSConnection:
             except _websocket.WebSocketException as exc:
                 sock.close()
                 raise _handshake_error(self.uri, exc) from exc
+            except BaseException:
+                sock.close()
+                raise
             ws.settimeout(None)
             return ws
 

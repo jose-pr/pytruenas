@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A connection over the Unix socket that fails (no socket at the path, no permission, a timeout) closes the socket it
+  made instead of leaving it to the garbage collector.
+
 ## [0.7.2] - 2026-12-28
 
 ### Changed

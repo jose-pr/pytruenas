@@ -214,3 +214,31 @@ def test_keepalive_none_sends_no_ping(monkeypatch):
     threading.Event().wait(0.05)
     c.close()
     assert jsonrpc.KEEPALIVE_INTERVAL < 60
+
+
+@pytest.mark.parametrize("fails", ["connect", "upgrade"])
+def test_a_failed_unix_socket_connection_closes_its_socket(monkeypatch, fails):
+    class Socket:
+        closed = False
+
+        def settimeout(self, value):
+            pass
+
+        def connect(self, path):
+            if fails == "connect":
+                raise FileNotFoundError(errno.ENOENT, "No such file", path)
+
+        def close(self):
+            self.closed = True
+
+    def upgrade(self, *args, **kwargs):
+        raise TimeoutError("timed out")
+
+    sock = Socket()
+    # Windows' Python has no AF_UNIX.
+    monkeypatch.setattr(jsonrpc._socket, "AF_UNIX", 1, raising=False)
+    monkeypatch.setattr(jsonrpc._socket, "socket", lambda *args: sock)
+    monkeypatch.setattr(jsonrpc._websocket.WebSocket, "connect", upgrade)
+    with pytest.raises(OSError):
+        Client("ws+unix:///run/none.sock").connect()
+    assert sock.closed
