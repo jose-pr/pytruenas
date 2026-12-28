@@ -100,8 +100,8 @@ Keys named with `known_hosts=` are checked even under `verify=False`: the
 stricter setting wins.
 
 Certificates are checked the way the operating system checks them — through
-its own verifier on Python 3.10+ (`truststore`: Windows CryptoAPI, the macOS
-keychain, the system CA paths elsewhere), against OpenSSL's default store on
+its own verifier on Python 3.10+ (Windows CryptoAPI, the macOS keychain, the
+system CA paths elsewhere), by OpenSSL against the OS store on
 3.9 — the same for the API websocket, uploads/downloads and the web shell. To
 trust a private CA without adding it to the OS, give `verify=` its bundle, or
 set `SSL_CERT_FILE` (also honored: `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`,

@@ -2,10 +2,10 @@
 
 The API websocket, the web shell and the HTTP side channels (upload, download)
 all build their context here, so they cannot disagree. ``verify=True`` trusts
-what the operating system trusts, checked by the platform's own verifier
-through ``truststore`` on Python 3.10+ (Windows CryptoAPI, the macOS Security
-framework, OpenSSL with the system's CA paths elsewhere) and by OpenSSL over
-its default store on 3.9 -- what hostctl's own ``verify=True`` means. A CA
+what the operating system trusts, as ``syshttp.tls`` builds it: the platform's
+own verifier on Python 3.10+ (Windows CryptoAPI, the macOS Security framework,
+OpenSSL with the system's CA paths elsewhere) and OpenSSL over the OS store on
+3.9 -- what hostctl's own ``verify=True`` means. A CA
 bundle, named by ``verify`` or by an environment variable, replaces that
 trust; a caller's ``ssl.SSLContext`` is used as it is. certifi is never used.
 """
@@ -21,8 +21,8 @@ __all__ = ["Verify", "check", "context", "sslopt"]
 #: Environment variables naming a CA bundle, in precedence order; the first one
 #: set (non-empty) replaces the OS trust. ``REQUESTS_CA_BUNDLE``/``CURL_CA_BUNDLE``
 #: are the ones ``requests`` honours and ``WEBSOCKET_CLIENT_CA_BUNDLE`` the one
-#: websocket-client does. truststore itself ignores ``SSL_CERT_FILE`` on Windows
-#: and macOS, so it is read here for every platform.
+#: websocket-client does. The platform verifiers of Windows and macOS ignore
+#: ``SSL_CERT_FILE``, so it is read here for every platform.
 CA_BUNDLE_ENV = (
     "SSL_CERT_FILE",
     "REQUESTS_CA_BUNDLE",
@@ -59,42 +59,17 @@ _BOOLEAN_WORDS = frozenset(
 )
 
 
-def _bundle(verify: "bool | str") -> "tuple[str, str] | None":
-    """The CA bundle trusted instead of the OS store, and where it came from."""
-    if not isinstance(verify, bool):
-        return verify, "verify"
-    for name in CA_BUNDLE_ENV:
-        value = _os.environ.get(name)
-        if value:
-            return value, name
-    return None
-
-
-def _os_trust() -> _ssl.SSLContext:
-    try:
-        import truststore
-    except ImportError:  # Python 3.9: the dependency is not installed there
-        return _ssl.create_default_context()
-    return truststore.SSLContext(_ssl.PROTOCOL_TLS_CLIENT)
-
-
 def context(verify: object) -> "_ssl.SSLContext | None":
-    """A verifying client context for ``verify``, or ``None`` when it is off."""
-    verify = check(verify)
-    if verify is False:
-        return None
-    if isinstance(verify, _ssl.SSLContext):
-        return verify
-    found = _bundle(verify)
-    if found is None:
-        return _os_trust()
-    path, source = found
-    if _os.path.isdir(path):
-        return _ssl.create_default_context(capath=path)
-    if not _os.path.isfile(path):
-        # ssl's own error names neither the path nor where it came from.
-        raise FileNotFoundError(f"CA bundle from {source} not found: {path}")
-    return _ssl.create_default_context(cafile=path)
+    """A verifying client context for ``verify``, or ``None`` when it is off.
+
+    No client certificate of the OS store is offered: a caller who wants one
+    passes a context of their own.
+    """
+    from syshttp import tls
+
+    return tls.client_context(
+        check(verify), bundle_variables=CA_BUNDLE_ENV, client_certificates=False
+    )
 
 
 def sslopt(verify: object) -> "dict[str, object]":

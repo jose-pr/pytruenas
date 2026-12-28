@@ -82,8 +82,8 @@ executor=None, path=None, ssh=None, ...)`
   context), and SSH host keys on commands and SFTP. Stored on
   `.config.verify`.
   - `True` trusts the operating system, through the platform's verifier
-    (`truststore`: Windows CryptoAPI, the macOS Security framework, OpenSSL
-    with the system CA paths elsewhere) on Python 3.10+ and OpenSSL's default
+    (`syshttp.tls`: Windows CryptoAPI, the macOS Security framework, OpenSSL
+    with the system CA paths elsewhere) on Python 3.10+ and OpenSSL over the OS
     store on 3.9 — what hostctl's `verify=True` means. If `$SSL_CERT_FILE`,
     `$REQUESTS_CA_BUNDLE`, `$CURL_CA_BUNDLE` or `$WEBSOCKET_CLIENT_CA_BUNDLE`
     is set, the first one set is trusted *instead*. certifi is never used.

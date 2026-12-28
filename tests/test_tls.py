@@ -7,13 +7,18 @@ from types import SimpleNamespace
 import pytest
 
 from pytruenas import _tls
-from pytruenas.host import TrueNASClient, _TrustAdapter
+from pytruenas.host import TrueNASClient
 
 
 @pytest.fixture(autouse=True)
 def _no_bundle_env(monkeypatch):
     for name in _tls.CA_BUNDLE_ENV:
         monkeypatch.delenv(name, raising=False)
+
+
+def _pool_context(adapter):
+    """The context the adapter's https connections are made with."""
+    return adapter.poolmanager.connection_pool_kw.get("ssl_context")
 
 
 @pytest.fixture
@@ -75,9 +80,19 @@ def test_an_env_bundle_replaces_the_platform_verifier(monkeypatch, bundle):
     assert type(context) is ssl.SSLContext and len(context.get_ca_certs()) == 1
 
 
-def test_empty_env_is_unset(monkeypatch):
+def test_empty_env_is_unset(monkeypatch, bundle):
     monkeypatch.setenv("SSL_CERT_FILE", "")
-    assert _tls._bundle(True) is None
+    monkeypatch.setenv("WEBSOCKET_CLIENT_CA_BUNDLE", str(bundle))
+    assert len(_tls.context(True).get_ca_certs()) == 1
+
+
+def test_no_certificate_of_the_users_store_is_offered(monkeypatch):
+    from syshttp import tls
+
+    asked = []
+    monkeypatch.setattr(tls, "new_os_context", lambda **options: asked.append(options))
+    _tls.context(True)
+    assert asked == [{"client_certificates": False}]
 
 
 def test_missing_bundle_names_the_path_and_its_source(monkeypatch, tmp_path):
@@ -126,8 +141,7 @@ def test_side_channels_use_the_shared_context_and_no_bundle_file(bundle):
     connected and every download raised SSLError)."""
     host = TrueNASClient("wss://nas", autologin=False, verify=bundle)
     adapter = host._http.get_adapter("https://nas/_upload")
-    assert isinstance(adapter, _TrustAdapter)
-    assert len(adapter._context.get_ca_certs()) == 1
+    assert len(_pool_context(adapter).get_ca_certs()) == 1
     conn = SimpleNamespace(cert_reqs=None, ca_certs=None, ca_cert_dir=None)
     adapter.cert_verify(conn, "https://nas/_upload", True, None)
     assert (conn.ca_certs, conn.ca_cert_dir) == (None, None)
@@ -140,20 +154,20 @@ def test_a_proxied_side_channel_gets_the_shared_context(bundle):
     host = TrueNASClient("wss://nas", autologin=False, verify=bundle)
     adapter = host._http.get_adapter("https://nas/_upload")
     manager = adapter.proxy_manager_for("http://127.0.0.1:3128")
-    assert manager.connection_pool_kw["ssl_context"] is adapter._context
+    assert manager.connection_pool_kw["ssl_context"] is _pool_context(adapter)
 
 
 def test_a_callers_context_reaches_the_side_channels_and_the_websocket():
     mine = ssl.create_default_context()
     host = TrueNASClient("wss://nas", autologin=False, verify=mine)
-    assert host._http.get_adapter("https://nas/")._context is mine
+    assert _pool_context(host._http.get_adapter("https://nas/")) is mine
     assert host._http_verify is True  # urllib3 writes it into the context
     assert _tls.sslopt(host.config.verify) == {"context": mine}
 
 
 def test_side_channels_do_not_verify_when_verification_is_off(monkeypatch):
     host = TrueNASClient("wss://nas", autologin=False, verify=False)
-    assert not isinstance(host._http.get_adapter("https://nas/"), _TrustAdapter)
+    assert _pool_context(host._http.get_adapter("https://nas/")) is None
     # A bundle in the environment must not switch verification back on:
     # requests fills an unset per-request verify from $REQUESTS_CA_BUNDLE.
     monkeypatch.setenv("REQUESTS_CA_BUNDLE", "/some/bundle.pem")

@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The operating system's trust behind `verify=True` comes from `syshttp` (`syshttp.tls`),
+  the code hostctl uses too, instead of a copy here. `syshttp>=0.1.4` is required in place
+  of `truststore`. On Python 3.9 on macOS the keychains' trusted roots count too, and a CA
+  bundle is checked without OpenSSL's strict X.509 rules on Python 3.13 and later as before
+  it: a private CA whose certificates lack a key identifier works on every version.
+
+### Fixed
+
+- A `FileNotFoundError` for a missing CA bundle carries `errno` and `filename`.
+
 ## [0.7.1] - 2026-10-21
 
 ### Changed

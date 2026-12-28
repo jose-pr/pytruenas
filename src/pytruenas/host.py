@@ -463,36 +463,6 @@ def _shared_options(credentials: "_ty.Mapping[str, object]") -> "dict[str, objec
     }
 
 
-class _TrustAdapter(_req.adapters.HTTPAdapter):
-    """HTTPS verified against exactly the context the websocket legs use.
-
-    ``requests`` otherwise verifies against its own certifi bundle, so the side
-    channels could trust what the API websocket does not -- see
-    :mod:`pytruenas._tls`, which makes the one trust decision. A proxied
-    request (``HTTPS_PROXY``) gets the same context through
-    :meth:`proxy_manager_for`, as it does in hostctl's own adapter.
-    """
-
-    def __init__(self, context: "_ty.Any") -> None:
-        self._context = context
-        super().__init__()
-
-    def init_poolmanager(self, *args, **kwargs):
-        kwargs["ssl_context"] = self._context
-        return super().init_poolmanager(*args, **kwargs)
-
-    def proxy_manager_for(self, proxy, **proxy_kwargs):
-        proxy_kwargs["ssl_context"] = self._context
-        return super().proxy_manager_for(proxy, **proxy_kwargs)
-
-    def cert_verify(self, conn, url, verify, cert):
-        super().cert_verify(conn, url, bool(verify), cert)
-        # requests points a verifying connection at a CA bundle file (certifi,
-        # or its env vars); drop it so the context is the only trust source.
-        conn.ca_certs = None
-        conn.ca_cert_dir = None
-
-
 def _ssh_config_from(
     shell: "_ty.Optional[str]", known_hosts: object = (), verify: bool = True
 ):
@@ -1881,7 +1851,11 @@ class TrueNASClient(_PosixHost, _ty.Generic[ApiVersion]):
             self._warn_if_unverified()
             context = _tls.context(self._config.verify)
             if context is not None:
-                session.mount("https://", _TrustAdapter(context))
+                from syshttp.tls import trust_adapter
+
+                # requests would verify against its own certifi bundle, and
+                # trust what the API websocket does not.
+                trust_adapter(session.get_adapter("https://"), context)
             self._http_session = session
         return self._http_session
 
