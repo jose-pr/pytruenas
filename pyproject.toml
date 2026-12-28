@@ -136,7 +136,12 @@ exclude = ["*.local.*", "CLAUDE*"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 # A warning fails the test that raised it; an exception goes here, narrow.
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # asyncssh's last release for Python 3.9 names the DSA key types when it is
+    # imported, and cryptography 51 warns about that.
+    "ignore:DSA is deprecated",
+]
 # An expected failure that starts passing fails, so its marker comes out.
 xfail_strict = true
 
