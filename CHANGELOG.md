@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-28
+
 ### Changed
 
 - The operating system's trust behind `verify=True` comes from `syshttp` (`syshttp.tls`),
