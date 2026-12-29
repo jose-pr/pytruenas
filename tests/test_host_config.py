@@ -1,9 +1,7 @@
 """``TrueNASConfig`` + ``_normalize_target`` -- the connection-string contract.
 
-Decision 1 of the hostctl migration: *every* form accepted by
-``TrueNASClient(...)`` today must keep working. The table in
-``test_normalize_target`` is that contract, transcribed from the plan's input
-matrix; each row is a regression test for a form that works today.
+*Every* form accepted by ``TrueNASClient(...)`` must keep working. The table in
+``test_normalize_target`` is that contract; each row is a regression test for a form that works today.
 
 Nothing here touches the network. ``TrueNASConfig`` must be constructible
 offline -- the scheme/path probe is deferred to connect time -- and

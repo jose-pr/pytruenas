@@ -1,4 +1,4 @@
-"""Namespace.__call__ retry + timeout semantics (jsonrpc_call_reliability).
+"""Namespace.__call__ retry + timeout semantics.
 
 Regression coverage for the bug where an ECONNABORTED call fell through the
 retry loop and returned None (which _get reads as "missing" -> upsert creates a
