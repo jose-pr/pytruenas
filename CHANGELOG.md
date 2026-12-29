@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-29
+
 ### Fixed
 
 - A connection over the Unix socket that fails (no socket at the path, no permission, a timeout) closes the socket it
